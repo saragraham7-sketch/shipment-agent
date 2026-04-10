@@ -1,0 +1,1599 @@
+{
+  "name": "BOL Extraction — Knight Swift POC",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bol-upload-v2",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "name": "Receive BOL Upload",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        608,
+        48
+      ],
+      "webhookId": "4b6a913d-e9c2-4cd4-9fd1-87c67ca600b2"
+    },
+    {
+      "parameters": {
+        "path": "bol-upload-v2",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "get-form-wh00-0000-4000-a000-000000000001",
+      "name": "Serve Upload Form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        608,
+        304
+      ],
+      "webhookId": "get-form-wh00-0000-4000-a000-000000000002"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Upload BOL</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,sans-serif;background:#f4f6f9;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}.card{background:#fff;border-radius:10px;padding:40px;max-width:460px;width:100%;box-shadow:0 4px 20px rgba(0,0,0,.08)}.brand{color:#1a3a5c;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:24px}h2{color:#1a3a5c;font-size:22px;margin-bottom:8px}p{color:#6c757d;font-size:14px;line-height:1.6;margin-bottom:28px}label{display:block;font-size:13px;font-weight:700;color:#333;margin-bottom:8px}.drop{border:2px dashed #c8d6e5;border-radius:8px;padding:32px 20px;text-align:center;cursor:pointer;background:#fafbfc}.drop:hover{border-color:#1a3a5c;background:#f0f4f8}.drop-hint{font-size:13px;color:#6c757d}.drop input[type=file]{display:none}button{display:block;width:100%;margin-top:20px;background:#1a3a5c;color:#fff;border:none;padding:13px;border-radius:6px;font-size:15px;cursor:pointer;font-weight:700}button:hover{background:#15304d}.footer{margin-top:24px;text-align:center;font-size:12px;color:#adb5bd}</style></head><body><div class=\"card\"><div class=\"brand\">CoPallet Logistics</div><h2>Upload Bill of Lading</h2><p>Select a BOL PDF and click Submit. The system will extract shipment details and send a confirmation automatically.</p><form method=\"POST\" action=\"YOUR_N8N_WEBHOOK_URL\" enctype=\"multipart/form-data\"><label>Bill of Lading PDF</label><div class=\"drop\" onclick=\"document.getElementById('bol').click()\"><div class=\"drop-hint\" id=\"fn\">Click to select a PDF file</div><input type=\"file\" id=\"bol\" name=\"file\" accept=\".pdf\" required onchange=\"document.getElementById('fn').textContent=this.files[0]?this.files[0].name:'Click to select a PDF file'\"></div><button type=\"submit\">Submit BOL</button></form><div class=\"footer\">CoPallet Logistics &bull; Shipment Intake Agent</div></div></body></html>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "form-respond-0003-0000-4000-a000-000000000003",
+      "name": "Respond with Upload Form",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        832,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "file",
+        "options": {}
+      },
+      "id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "name": "Extract PDF Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        832,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 2048, messages: [{ role: 'user', content: 'You are a freight document parser. Extract the following fields from this Bill of Lading text and return ONLY valid JSON with no commentary or markdown.\\n\\nRequired fields: documentNumber, dateIssued,shipper{name,address,city,state,zip,contact}, consignee{name,address,city,state,zip,contact},carrier{name,mc,driver,tractorNumber,trailerNumber},shipmentDetails[{description,nmfcCode,quantity,weight,freightClass}], totalPieces, totalWeight,specialInstructions, confidenceScores{documentNumber,dateIssued,shipperName,consigneeName,carrierName,totalWeight,totalPieces}\\n\\nFor confidenceScores: rate each field 0-100 based on how clearly it appeared in the document. 100 = explicitly stated, 70 = inferred, below 60 = uncertain or missing.\\n\\nBOL Text: ' +\n  $json.text }] }) }}",
+        "options": {}
+      },
+      "id": "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f",
+      "name": "Parse Fields with Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1056,
+        48
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gb7PfBjzzMXKqP8Y",
+          "name": "Header Auth account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.content[0].text;\nconst cleaned = raw.replace(/^```json\\s*/i,'').replace(/^```\\s*/i,'').replace(/```\\s*$/i,'').trim();\nlet parsed;\ntry{parsed=JSON.parse(cleaned);}catch(e){throw new Error('Claude returned invalid JSON: '+e.message);}\nconst required=['documentNumber','dateIssued','shipper','consignee','carrier','shipmentDetails','totalPieces','totalWeight'];\nfor(const field of required){if(!(field in parsed)){throw new Error('Missing required field: '+field);}}\nconst scores=parsed.confidenceScores||{};\nconst scoreValues=Object.values(scores).filter(v=>typeof v==='number');\nconst overallConfidence=scoreValues.length>0?Math.round(scoreValues.reduce((a,b)=>a+b,0)/scoreValues.length):100;\nconst lowConfidenceFields=Object.entries(scores).filter(([k,v])=>v<85).map(([k])=>k);\nreturn[{json:{...parsed,overallConfidence,lowConfidenceFields}}];"
+      },
+      "id": "d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f8a",
+      "name": "Clean AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.shipper.name }}",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              },
+              "rightValue": "Acme"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b",
+      "name": "Check Shipper Name",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2384,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "equipmentType"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f6a7b8c9-d0e1-4f2a-3b4c-5d6e7f8a9b0c",
+      "name": "Add Equipment Type",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        2608,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "passthrough",
+        "options": {}
+      },
+      "id": "a7b8c9d0-e1f2-4a3b-4c5d-6e7f8a9b0c1d",
+      "name": "Pass Through",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        2608,
+        -96
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b8c9d0e1-f2a3-4b4c-5d6e-7f8a9b0c1d2e",
+      "name": "Merge Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2832,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item=$input.first().json;\nconst output={documentNumber:item.documentNumber,dateIssued:item.dateIssued,shipper:{name:item.shipper?.name??'',address:item.shipper?.address??'',city:item.shipper?.city??'',state:item.shipper?.state??'',zip:item.shipper?.zip??'',contact:item.shipper?.contact??'',email:item.shipper?.email??''},consignee:{name:item.consignee?.name??'',address:item.consignee?.address??'',city:item.consignee?.city??'',state:item.consignee?.state??'',zip:item.consignee?.zip??'',contact:item.consignee?.contact??'',email:item.consignee?.email??''},carrier:{name:item.carrier?.name??'',mc:item.carrier?.mc??'',driver:item.carrier?.driver??'',tractorNumber:item.carrier?.tractorNumber??'',trailerNumber:item.carrier?.trailerNumber??''},shipmentDetails:Array.isArray(item.shipmentDetails)?item.shipmentDetails:[],totalPieces:typeof item.totalPieces==='string'?(parseInt(item.totalPieces.replace(/[^0-9]/g,''),10)||0):(item.totalPieces??0),totalWeight:typeof item.totalWeight==='string'?(parseFloat(item.totalWeight.replace(/[^0-9.]/g,''))||0):(item.totalWeight??0),specialInstructions:item.specialInstructions??''};\nif(item.equipmentType){output.equipmentType=item.equipmentType;}\nreturn[{json:output}];"
+      },
+      "id": "c9d0e1f2-a3b4-4c5d-6e7f-8a9b0c1d2e3f",
+      "name": "Build Final JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3056,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item=$input.first().json;\nconst internalId=String(Math.floor(100000+Math.random()*900000));\nreturn[{json:{...item,internalId,dateCreated:new Date().toISOString()}}];"
+      },
+      "id": "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a",
+      "name": "Generate Internal ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3488,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://maps.googleapis.com/maps/api/distancematrix/json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "origins",
+              "value": "={{ $json.shipper.city + ', ' + $json.shipper.state }}"
+            },
+            {
+              "name": "destinations",
+              "value": "={{ $json.consignee.city + ', ' + $json.consignee.state }}"
+            },
+            {
+              "name": "units",
+              "value": "imperial"
+            },
+            {
+              "name": "key",
+              "value": "YOUR_GOOGLE_MAPS_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e2f3a4b5-c6d7-4e8f-9a0b-1c2d3e4f5a6b",
+      "name": "Get Lane Distance",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        3712,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const maps=$input.first().json;\nconst bol=$('Generate Internal ID').first().json;\nlet distanceMiles='N/A',estimatedTransitDays='N/A';\ntry{const element=maps.rows[0].elements[0];if(element.status==='OK'){distanceMiles=Math.round(element.distance.value/1609.34);estimatedTransitDays=Math.ceil(element.duration.value/86400);}}catch(e){}\nconst alerts=[];\nconst today=new Date().toISOString().split('T')[0];\nif(bol.dateIssued){try{const issuedDate=new Date(bol.dateIssued).toISOString().split('T')[0];if(issuedDate===today){alerts.push('SAME-DAY TENDER: Shipment was tendered today.');}}catch(e){}}\nif(typeof distanceMiles==='number'&&typeof estimatedTransitDays==='number'){if(distanceMiles>500&&estimatedTransitDays<=1){alerts.push(`TIGHT TRANSIT: ${distanceMiles} mile lane with only ${estimatedTransitDays} day(s) transit.`);}if(distanceMiles>500&&estimatedTransitDays>=4){alerts.push(`EXTENDED TRANSIT: ${distanceMiles} mile lane with ${estimatedTransitDays} day(s) transit.`);}}\nif(alerts.length===0){alerts.push('No alerts flagged for this shipment.');}\nreturn[{json:{...bol,distanceMiles,estimatedTransitDays,alerts}}];"
+      },
+      "id": "f3a4b5c6-d7e8-4f9a-0b1c-2d3e4f5a6b7c",
+      "name": "Process Maps and Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3936,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 1024, messages: [{ role: 'user', content: $json.commentaryPrompt }] }) }}",
+        "options": {}
+      },
+      "id": "a4b5c6d7-e8f9-4a0b-1c2d-3e4f5a6b7c8d",
+      "name": "Get Market Commentary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        4832,
+        -192
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gb7PfBjzzMXKqP8Y",
+          "name": "Header Auth account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const claudeResponse=$input.first().json;\nconst shipmentData=$('Process Maps and Alerts').first().json;\nconst commentary=claudeResponse.content[0].text;\nreturn[{json:{...shipmentData,marketCommentary:commentary}}];"
+      },
+      "id": "b5c6d7e8-f9a0-4b1c-2d3e-4f5a6b7c8d9e",
+      "name": "Merge Commentary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5056,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Confirmed Shipments",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Special Instructions": "={{ $json.specialInstructions }}",
+            "Alerts": "={{ $json.alerts }}",
+            "Estimated Transit Days": "={{ $json.estimatedTransitDays }}",
+            "Calculated Mileage": "={{ $json.distanceMiles }}",
+            "Expected Delivery Date": "={{ $json.expectedDeliveryDate }}",
+            "Expected Ship Date": "={{ $json.dateIssued }}",
+            "Total Pieces": "={{ $json.totalPieces }}",
+            "Total Weight": "={{ $json.totalWeight }}",
+            "Carrier MC": "={{ $json.carrier.mc }}",
+            "Carrier Name": "={{ $json.carrier.name }}",
+            "Internal ID": "={{ $json.internalId }}",
+            "Customer Reference": "={{ $json.documentNumber }}",
+            "Status": "={{ 'New' }}",
+            "Date Created": "={{ $now.toISO() }}",
+            "Shipper Name": "={{ $json.shipper.name }}",
+            "Shipper City ": "={{ $json.shipper.city }}",
+            "Shipper State": "={{ $json.shipper.state }}",
+            "Consignee Name": "={{ $json.consignee.name }}",
+            "Consignee City": "={{ $json.consignee.city }}",
+            "Consignee State": "={{ $json.consignee.state }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Internal ID",
+              "displayName": "Internal ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Customer Reference",
+              "displayName": "Customer Reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date Created",
+              "displayName": "Date Created",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Shipper Name",
+              "displayName": "Shipper Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Shipper City ",
+              "displayName": "Shipper City ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Shipper State",
+              "displayName": "Shipper State",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Consignee Name",
+              "displayName": "Consignee Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Consignee City",
+              "displayName": "Consignee City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Consignee State",
+              "displayName": "Consignee State",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Carrier Name",
+              "displayName": "Carrier Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Carrier MC",
+              "displayName": "Carrier MC",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total Weight",
+              "displayName": "Total Weight",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total Pieces",
+              "displayName": "Total Pieces",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expected Ship Date",
+              "displayName": "Expected Ship Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expected Delivery Date",
+              "displayName": "Expected Delivery Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Calculated Mileage",
+              "displayName": "Calculated Mileage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Estimated Transit Days",
+              "displayName": "Estimated Transit Days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Alerts",
+              "displayName": "Alerts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Special Instructions",
+              "displayName": "Special Instructions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "c6d7e8f9-a0b1-4c2d-3e4f-5a6b7c8d9e0f",
+      "name": "Write to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        5280,
+        -192
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9Zz4QV362M0XE3jK",
+          "name": "Google Sheets OAuth2 API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sheetsResult=$input.first().json;\nconst isError=sheetsResult.error!==undefined;\nconst data=$('Merge Commentary').first().json;\nconst hasAlerts=data.alerts&&data.alerts.length>0&&!data.alerts[0].startsWith('No alerts');\nconst alertsHtml=(data.alerts||[]).map(a=>`<li style=\"margin-bottom:8px;\">${a}</li>`).join('');\nconst subjectPrefix=isError?'Failed New Shipment':'New Shipment';\nconst subject=`${subjectPrefix} | ${data.shipper?.name||'Unknown'} | ${data.internalId||''} | ${data.documentNumber||''}`;\nconst emailHtml=isError?`<div style=\"font-family:Arial,sans-serif;\"><div style=\"background:#c0392b;color:white;padding:20px;\"><h2>Failed New Shipment | ${data.documentNumber||'Unknown'}</h2></div><div style=\"padding:20px;\"><p>Error: ${sheetsResult.error?.message||'Unknown error'}</p></div></div>`:`<div style=\"font-family:Arial,sans-serif;max-width:600px;\"><div style=\"background:#1a3a5c;color:white;padding:20px;\"><h2>New Shipment | ${data.internalId} | ${data.documentNumber}</h2><p style=\"opacity:0.8;\">${new Date(data.dateCreated).toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</p></div><div style=\"padding:20px;\"><p>${data.shipper?.city}, ${data.shipper?.state} &rarr; ${data.consignee?.city}, ${data.consignee?.state} | ${data.distanceMiles} mi | ${data.estimatedTransitDays} day(s)</p><p>Carrier: ${data.carrier?.name} (MC# ${data.carrier?.mc}) | Weight: ${Number(data.totalWeight).toLocaleString()} lbs | Pieces: ${data.totalPieces}</p>${hasAlerts?`<div style=\"background:#fff3cd;border:1px solid #ffc107;padding:16px;margin:16px 0;\"><strong>Alerts</strong><ul>${alertsHtml}</ul></div>`:''}<div style=\"background:#f8f9fa;padding:16px;margin:16px 0;\"><strong>Market Intelligence</strong><p style=\"white-space:pre-line;\">${data.marketCommentary}</p></div>${data.specialInstructions?`<p><strong>Special Instructions:</strong> ${data.specialInstructions}</p>`:''}</div></div>`;\nreturn[{json:{...data,emailHtml,emailSubject:subject,isError}}];"
+      },
+      "id": "d7e8f9a0-b1c2-4d3e-4f5a-6b7c8d9e0f1a",
+      "name": "Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5504,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@gmail.com",
+        "subject": "={{ $json.emailSubject }}",
+        "message": "={{ $json.emailHtml }}",
+        "options": {}
+      },
+      "id": "e8f9a0b1-c2d3-4e4f-5a6b-7c8d9e0f1a2b",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        5728,
+        -192
+      ],
+      "webhookId": "e1fc43b4-62b4-45f7-8333-dcfc8c068231",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "tVcIb1BWWU0SLMXg",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data=$('Merge Commentary').first().json;\nconst subject=`Shipment Received | BOL ${data.documentNumber} | Reference #${data.internalId}`;\nconst confirmationHtml=`<div style=\"font-family:Arial,sans-serif;max-width:600px;\"><div style=\"background:#1a3a5c;color:white;padding:24px;\"><h2>Shipment Received</h2><p style=\"opacity:0.85;\">Thank you for your tender &mdash; we are on it.</p></div><div style=\"padding:28px;\"><p>Dear ${data.shipper?.contact||'Valued Customer'},</p><p>We are pleased to confirm receipt of your Bill of Lading <strong>${data.documentNumber}</strong>, assigned internal reference <strong>#${data.internalId}</strong>.</p><table style=\"width:100%;font-size:14px;margin:20px 0;\"><tr><td style=\"color:#6c757d;padding:6px 0;\">Origin</td><td>${data.shipper?.city}, ${data.shipper?.state}</td></tr><tr><td style=\"color:#6c757d;padding:6px 0;\">Destination</td><td>${data.consignee?.city}, ${data.consignee?.state}</td></tr><tr><td style=\"color:#6c757d;padding:6px 0;\">Carrier</td><td>${data.carrier?.name}</td></tr><tr><td style=\"color:#6c757d;padding:6px 0;\">Total Weight</td><td>${Number(data.totalWeight).toLocaleString()} lbs</td></tr><tr><td style=\"color:#6c757d;padding:6px 0;\">Total Pieces</td><td>${data.totalPieces}</td></tr></table><p>Our team is working on securing coverage. We will follow up once booked.</p><p>Warm regards,<br/><strong>The CoPallet Logistics Team</strong></p></div></div>`;\nreturn[{json:{...data,confirmationHtml,confirmationSubject:subject}}];"
+      },
+      "id": "f9a0b1c2-d3e4-4f5a-6b7c-8d9e0f1a2b3c",
+      "name": "Build Confirmation Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5952,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@gmail.com",
+        "subject": "={{ $json.confirmationSubject }}",
+        "message": "={{ $json.confirmationHtml }}",
+        "options": {}
+      },
+      "id": "a0b1c2d3-e4f5-4a6b-7c8d-9e0f1a2b3c4d",
+      "name": "Send Confirmation Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        6176,
+        -192
+      ],
+      "webhookId": "421125d0-f395-4943-8e4a-d9067735ec16",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "tVcIb1BWWU0SLMXg",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "has:attachment filename:pdf"
+        },
+        "options": {
+          "dataPropertyAttachmentsPrefixName": "attachment",
+          "downloadAttachments": true
+        }
+      },
+      "id": "gm11aa22-bb33-cc44-dd55-ee6677889900",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        -176
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "tVcIb1BWWU0SLMXg",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const email=$input.first().json;\nconst binary=$input.first().binary||{};\nconst rawSubject=(email.subject||'').replace(/^subject:\\s*/i,'').trim();\nconst bodyLower=(email.text||email.snippet||'').toLowerCase();\nif(rawSubject.toLowerCase().includes('re:')||rawSubject.toLowerCase().startsWith('new shipment |')||rawSubject.toLowerCase().startsWith('shipment received |')||rawSubject.toLowerCase().includes('shipment already received')||rawSubject.toLowerCase().includes('bol null')||bodyLower.includes('shipment already on file')||bodyLower.includes('thank you for your tender')||bodyLower.includes('already received')){return[{json:{canProcess:false,looksLikeTender:false,hasPdf:false,pdfBinaryKey:null,emailSubject:rawSubject,emailBody:'',emailFrom:email.from||'',skipReason:'reply_or_self'},binary:{}}];}\nconst pdfKey=Object.keys(binary).find(k=>{const b=binary[k];return(b.mimeType||'').toLowerCase().includes('pdf')||(b.fileName||'').toLowerCase().endsWith('.pdf')||(b.fileExtension||'').toLowerCase()==='pdf';});\nconst hasPdf=!!pdfKey;\nreturn[{json:{hasPdf,pdfBinaryKey:pdfKey||null,looksLikeTender:hasPdf,emailSubject:rawSubject,emailBody:email.text||email.snippet||'',emailFrom:email.from||'',canProcess:hasPdf},binary}];"
+      },
+      "id": "cl22bb33-cc44-dd55-ee66-778899001122",
+      "name": "Classify Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -64,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [
+            {
+              "leftValue": "={{ $json.canProcess }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sh33cc44-dd55-ee66-ff77-889900112233",
+      "name": "Should Process?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        160,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.hasPdf }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              },
+              "id": "12f4a93b-9f72-4fc3-9640-ec4c63387ee5",
+              "rightValue": true
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "hp44dd55-ee66-ff77-0088-990011223344",
+      "name": "Has PDF?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        384,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item=$input.first();\nconst pdfKey=item.json.pdfBinaryKey;\nif(!pdfKey||!item.binary||!item.binary[pdfKey]){throw new Error('PDF binary data not found for key: '+pdfKey);}\nreturn[{json:{emailFrom:item.json.emailFrom},binary:{data:item.binary[pdfKey]}}];"
+      },
+      "id": "pb55ee66-ff77-0088-1199-001122334455",
+      "name": "Prep PDF Binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "ep66ff77-0088-1199-22aa-112233445566",
+      "name": "Extract PDF Gmail",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        832,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 2048, messages: [{ role: 'user', content: 'You are a freight document parser. Extract the following fields from this Bill of Lading text and return ONLY valid JSON with no commentary or markdown.\\n\\nRequired fields: documentNumber, dateIssued, shipper{name,address,city,state,zip,contact,email}, consignee{name,address,city,state,zip,contact,email}, carrier{name,mc,driver,tractorNumber,trailerNumber}, shipmentDetails[{description,nmfcCode,quantity,weight,freightClass}], totalPieces, totalWeight, specialInstructions\\n\\nBOL Text: ' + $json.text }] }) }}",
+        "options": {}
+      },
+      "id": "pc77gg88-1199-22aa-33bb-223344556677",
+      "name": "Parse with Claude Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1056,
+        -240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "gb7PfBjzzMXKqP8Y",
+          "name": "Header Auth account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Confirmed Shipments",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "=Customer Reference",
+              "lookupValue": "={{ $json.documentNumber }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dc11kk22-55dd-66ee-77ff-667788990011",
+      "name": "Lookup in Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1712,
+        -96
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9Zz4QV362M0XE3jK",
+          "name": "Google Sheets OAuth2 API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sheetsRows=$input.all();\nconst bolData=$('Clean AI Response').first().json;\nconst firstRow=sheetsRows[0]?.json;\nconst hasRealMatch=firstRow&&!firstRow.error&&Object.values(firstRow).some(v=>v!==null&&v!==undefined&&v!=='');\nconst isDuplicate=!!hasRealMatch;\nreturn[{json:{...bolData,isDuplicate}}];"
+      },
+      "id": "cd22ll33-66ee-77ff-8800-778899001122",
+      "name": "Check if Duplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isDuplicate }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "13b0cbf8-68af-46e9-b7e1-2e590d580d1a"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "id33mm44-77ff-8800-9911-889900112233",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@gmail.com",
+        "subject": "={{ 'Re: ' + $json.documentNumber + ' - Shipment Already Received' }}",
+        "message": "={{ `<div style=\"font-family:Arial,sans-serif;max-width:600px;\"><div style=\"background:#1a3a5c;color:white;padding:20px;\"><h2>Shipment Already on File</h2></div><div style=\"padding:24px;\"><p>Dear ${$json.shipper?.contact||'Valued Customer'},</p><p>We have already received and are processing a shipment with reference <strong>${$json.documentNumber}</strong>.</p><p>Warm regards,<br/><strong>The CoPallet Logistics Team</strong></p></div></div>` }}",
+        "options": {}
+      },
+      "id": "sa44nn55-8800-9911-aa22-990011223344",
+      "name": "Send Already Received",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2384,
+        0
+      ],
+      "webhookId": "61bc6c9e-ea7f-4230-986e-3ba25ec8cc26",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "tVcIb1BWWU0SLMXg",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Shipment Record",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Confirmed Shipments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4160,
+        -192
+      ],
+      "id": "efc1a895-62f7-4324-85d0-dff7070c17fc",
+      "name": "Read Lane History",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9Zz4QV362M0XE3jK",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const current=$('Process Maps and Alerts').first().json;\nconst originCity=(current.shipper?.city||'').toLowerCase().trim();\nconst originState=(current.shipper?.state||'').toLowerCase().trim();\nconst destCity=(current.consignee?.city||'').toLowerCase().trim();\nconst destState=(current.consignee?.state||'').toLowerCase().trim();\nconst allRows=$input.all();\nconst laneShipments=allRows.filter(row=>{const r=row.json;return(r['Shipper City']||'').toLowerCase().trim()===originCity&&(r['Shipper State']||'').toLowerCase().trim()===originState&&(r['Consignee City']||'').toLowerCase().trim()===destCity&&(r['Consignee State']||'').toLowerCase().trim()===destState&&r['Customer Reference']!==current.documentNumber;});\nconst totalShipments=laneShipments.length;\nconst transitValues=laneShipments.map(r=>parseFloat(r.json['Estimated Transit Days'])).filter(v=>!isNaN(v));\nconst avgTransitDays=transitValues.length>0?(transitValues.reduce((a,b)=>a+b,0)/transitValues.length).toFixed(1):null;\nconst weightValues=laneShipments.map(r=>parseFloat((r.json['Total Weight']||'').toString().replace(/[^0-9.]/g,''))).filter(v=>!isNaN(v)&&v>0);\nconst avgWeight=weightValues.length>0?Math.round(weightValues.reduce((a,b)=>a+b,0)/weightValues.length):null;\nconst carrierCounts={};\nlaneShipments.forEach(r=>{const carrier=r.json['Carrier Name']||'Unknown';carrierCounts[carrier]=(carrierCounts[carrier]||0)+1;});\nconst carrierDensity=Object.entries(carrierCounts).sort((a,b)=>b[1]-a[1]).map(([name,count])=>({name,count,coveragePct:Math.round((count/totalShipments)*100)}));\nconst recentShipments=laneShipments.slice(-3).map(r=>({date:r.json['Date Created'],carrier:r.json['Carrier Name'],transitDays:r.json['Estimated Transit Days'],weight:r.json['Total Weight']}));\nreturn[{json:{...current,laneHistory:{lane:(current.shipper?.city+', '+current.shipper?.state+' to '+current.consignee?.city+', '+current.consignee?.state).replace(/\\s+/g,' ').trim(),totalShipments,avgTransitDays,avgWeight,carrierDensity,recentShipments}}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4352,
+        -192
+      ],
+      "id": "26f9ef2f-5314-4053-af63-360b7f7610e1",
+      "name": "Process Lane History"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$input.first().json;\nconst lh=d.laneHistory||{};\nconst lane=d.shipper.city+' to '+d.consignee.city;\nconst hist=lh.totalShipments>0?lh.totalShipments+' past shipments':'No prior shipments';\nconst tc=(lh.carrierDensity&&lh.carrierDensity.length>0)?lh.carrierDensity[0].name:'Unknown';\nvar p='Freight market analyst. 4 bullet points.';\np+=' Lane: '+lane+'.';\np+=' Distance: '+d.distanceMiles+' miles.';\np+=' Transit: '+d.estimatedTransitDays+' days.';\np+=' Carrier: '+d.carrier.name+'.';\np+=' History: '+hist+'.';\np+=' Top carrier: '+tc+'.';\np+=' Cover: 1.Outbound demand 2.Inbound capacity 3.Rate trends 4.Coverage difficulty.';\np+=' Return ONLY 4 bullet points.';\nconst out=JSON.parse(JSON.stringify(d));\nout.commentaryPrompt=p;\nreturn[{json:out}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4544,
+        -192
+      ],
+      "id": "55bb2251-19f5-46e9-a973-d4d1a3ec8d33",
+      "name": "Build Commentary Prompt"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3200,
+        -16
+      ],
+      "id": "33eef9c6-9077-450b-9ad2-2fa486377650",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "d7e47d56-22fc-4862-b421-8919587775d1",
+              "leftValue": "={{ $json.overallConfidence }}",
+              "rightValue": 92,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1488,
+        -96
+      ],
+      "id": "9a8e6547-ae1a-46d1-afa5-3319f44b3477",
+      "name": "Confidence Check"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Shipment Record",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1807739612,
+          "mode": "list",
+          "cachedResultName": "Review Queue",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=1807739612"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Document Number": "={{ $json.documentNumber }}",
+            "Overall Confidence": "={{ $json.overallConfidence }}",
+            "Low Confidence Field": "={{ $json.lowConfidenceFields.join(', ') }}",
+            "Shipper": "={{ $json.shipper.name }}",
+            "Date": "={{ $json.dateIssued }}",
+            "Status": "Needs Review"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Document Number",
+              "displayName": "Document Number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Overall Confidence",
+              "displayName": "Overall Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Low Confidence Field",
+              "displayName": "Low Confidence Field",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Shipper",
+              "displayName": "Shipper",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1728,
+        128
+      ],
+      "id": "531acb38-b058-4eed-8224-fbd68ee5f126",
+      "name": "Append Row",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9Zz4QV362M0XE3jK",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@gmail.com",
+        "subject": "BOL Review Needed - {{ $json.documentNumber }} ({{ $json.overallConfidence }}% confidence)",
+        "message": "={{ '<p>BOL Review Needed</p><p>Document: ' + $json.documentNumber + '<br>Shipper: ' + $json.shipper.name + '<br>Overall Confidence: ' + $json.overallConfidence + '%</p>' }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1936,
+        128
+      ],
+      "id": "45a093e9-693c-48df-b093-5b4003d497f1",
+      "name": "Send a message",
+      "webhookId": "0b660790-c26b-4a2b-9a9e-8e17a053870e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "tVcIb1BWWU0SLMXg",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Serve Upload Form": {
+      "main": [
+        [
+          {
+            "node": "Respond with Upload Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive BOL Upload": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Parse Fields with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Fields with Claude": {
+      "main": [
+        [
+          {
+            "node": "Clean AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse with Claude Gmail": {
+      "main": [
+        [
+          {
+            "node": "Clean AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean AI Response": {
+      "main": [
+        [
+          {
+            "node": "Confidence Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup in Sheets": {
+      "main": [
+        [
+          {
+            "node": "Check if Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Send Already Received",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Shipper Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Shipper Name": {
+      "main": [
+        [
+          {
+            "node": "Add Equipment Type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pass Through",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Equipment Type": {
+      "main": [
+        [
+          {
+            "node": "Merge Branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass Through": {
+      "main": [
+        [
+          {
+            "node": "Merge Branches",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Branches": {
+      "main": [
+        [
+          {
+            "node": "Build Final JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Final JSON": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Internal ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Internal ID": {
+      "main": [
+        [
+          {
+            "node": "Get Lane Distance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lane Distance": {
+      "main": [
+        [
+          {
+            "node": "Process Maps and Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Maps and Alerts": {
+      "main": [
+        [
+          {
+            "node": "Read Lane History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Market Commentary": {
+      "main": [
+        [
+          {
+            "node": "Merge Commentary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Commentary": {
+      "main": [
+        [
+          {
+            "node": "Write to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Build Confirmation Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Confirmation Email": {
+      "main": [
+        [
+          {
+            "node": "Send Confirmation Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Classify Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Email": {
+      "main": [
+        [
+          {
+            "node": "Should Process?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Process?": {
+      "main": [
+        [
+          {
+            "node": "Has PDF?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Has PDF?": {
+      "main": [
+        [
+          {
+            "node": "Prep PDF Binary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Prep PDF Binary": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Gmail": {
+      "main": [
+        [
+          {
+            "node": "Parse with Claude Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Lane History": {
+      "main": [
+        [
+          {
+            "node": "Process Lane History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Lane History": {
+      "main": [
+        [
+          {
+            "node": "Build Commentary Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Commentary Prompt": {
+      "main": [
+        [
+          {
+            "node": "Get Market Commentary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    },
+    "Confidence Check": {
+      "main": [
+        [
+          {
+            "node": "Lookup in Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Row": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "f80437ff-d493-47da-b246-68c59d13993a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "24a9aba8b93c26c1230e29f3a9347faf3a49ce68521a97a9e86596f8cc56950e"
+  },
+  "id": "J4SqbjVWrBK10141",
+  "tags": []
+}
